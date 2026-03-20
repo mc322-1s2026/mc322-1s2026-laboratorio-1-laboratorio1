@@ -1,5 +1,7 @@
 package com.nexus.model;
 
+import java.util.List;
+
 public class User {
     private final String username;
     private final String email;
@@ -9,6 +11,9 @@ public class User {
             throw new IllegalArgumentException("Username não pode ser vazio.");
         }
         this.username = username;
+        if (email == null || !email.contains("@")) {
+            throw new IllegalArgumentException("Email inválido.");
+        }
         this.email = email;
     }
 
@@ -20,7 +25,13 @@ public class User {
         return username;
     }
 
-    public long calculateWorkload() {
-        return 0; 
+    public long calculateWorkload(List<Task> allTasks) {
+        if (allTasks == null || allTasks.isEmpty()) return 0;
+
+        return allTasks.stream()
+            .filter(task -> task.getOwner() != null && task.getOwner().consultUsername().equals(this.username))
+            .filter(task -> task.getStatus() == TaskStatus.IN_PROGRESS)
+            .count();
+
     }
 }
