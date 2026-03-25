@@ -1,9 +1,11 @@
 package com.nexus.service;
 
 import com.nexus.model.*;
+// import com.nexus.service.*;
 import com.nexus.exception.NexusValidationException;
 import java.io.IOException;
 import java.time.LocalDate;
+// import java.time.LocalDate;
 import java.util.List;
 
 public class LogProcessor {
@@ -30,15 +32,100 @@ public class LogProcessor {
                     try {
                         switch (action) {
                             case "CREATE_USER" -> {
-                                users.add(new User(p[1], p[2]));
-                                System.out.println("[LOG] Usuário criado: " + p[1]);
+                                try {
+                                    User user = new User(p[1], p[2]);
+                                    users.add(user);
+                                    System.out.println("[LOG] Usuário criado: " + p[1]);
+                                } catch(NexusValidationException e) {
+                                    System.out.println("Criação de usuário inválida!");
+                                }
                             }
+                            
                             case "CREATE_TASK" -> {
-                                Task t = new Task(p[1], LocalDate.parse(p[2]));
-                                workspace.addTask(t);
-                                System.out.println("[LOG] Tarefa criada: " + p[1]);
+                                String taskName = p[1];
+                                String deadline = p[2];                                
+                                String effort = p[3];
+                                String projectName = p[4]; 
+                                LocalDate deadlineDate = LocalDate.parse(deadline);
+                                Integer effortInt = Integer.parseInt(effort);
+                                Task nova_task = new Task(taskName, deadlineDate, effortInt);
+                                workspace.addTask(nova_task);
+                                //TODO: bug de tarefa nao entrar em projeto e ainda existir
+                                Integer index = workspace.Project_existe(projectName);
+                                if(index != -1){
+                                    workspace.AddTaskProject(nova_task, index);
+                                }
+                                else{
+                                    throw new NexusValidationException("Projeto nao existente");
+                                }
+
+                                
+                                System.out.println("Task " + taskName + " com sucesso e adicionada ao projeto " + projectName);
                             }
-                            default -> System.err.println("[WARN] Ação desconhecida: " + action);
+                            
+                            
+                            case "ASSIGN_USER" -> {
+                                String taskId = p[1];
+                                String username = p[2];
+                                Integer taskIdInt = Integer.parseInt(taskId);
+                                Task tarefa_id = workspace.getTask_by_ID(taskIdInt, workspace.getTasks());
+                                workspace.setTaskUser(tarefa_id, username, users);
+
+
+                                System.out.println("Tarefa " + tarefa_id.getTitle() +  " atribuida ao user " + username);
+                            }
+                            case "CHANGE_STATUS" -> {
+                                String taskId = p[1];
+                                String newStatus = p[2];
+                                Integer taskIdInt = Integer.parseInt(taskId);
+                                Task tarefa_id = workspace.getTask_by_ID(taskIdInt, workspace.getTasks());
+                                try{
+                                    workspace.change_status(tarefa_id, newStatus);
+                                    System.out.println("Tarefa " + tarefa_id.getTitle() + " movido para " + newStatus);
+                                } catch(NexusValidationException e){
+
+                                }
+                                
+
+                            }
+                            case "REPORT_STATUS" -> {
+                                
+                        
+                                String projectHealth = workspace.getProjectHealth();
+                                if(projectHealth==""){
+                                    System.out.println("\nSaúde do Projeto: Não há tarefas no momento!");
+                                } else{
+                                    System.out.println("\nSaúde do Projeto " + projectHealth);
+                                }
+
+                                List<User> topPerformers = workspace.getTopPerformers();
+                                System.out.println("\nTop Performers: ");
+                                for(User user : topPerformers) { System.out.println(user); }
+
+
+                                List<User> overloaded = workspace.getOverloaded();
+                                System.out.println("\nOverloaded: ");
+                                if(overloaded.size()==0){ //o java é bizarro, não deixa fazer if(!) com int
+                                    System.out.println("Não há usuários cujas tarefas ultrapassem 10");
+                                } else{
+                                    for(User user : overloaded) { System.out.println(user); }
+                                }
+
+
+                                TaskStatus status = workspace.getBottleneck();
+                                System.out.println("\nGlobal Bottleneck: " + status);
+                            }
+
+                            case "CREATE_PROJECT"-> {
+                                String nome_project = p[1];
+                                String effort = p[2];
+                                Integer effortInt = Integer.parseInt(effort);
+
+                                workspace.addProjects(new Project(nome_project, effortInt));
+                                System.out.println("Projeto " + nome_project + " criado");                            
+                                }
+
+                            default -> new NexusValidationException("[WARN] Ação desconhecida: " + action);
                         }
                     } catch (NexusValidationException e) {
                         System.err.println("[ERRO DE REGRAS] Falha no comando '" + line + "': " + e.getMessage());
